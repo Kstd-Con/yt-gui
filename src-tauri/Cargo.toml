@@ -11,6 +11,11 @@ name = "yt_gui_lib"
 # 在 Windows 上 cdylib 会导出 11 万+ 符号，超过 PE 的 65535 上限导致链接失败。
 crate-type = ["rlib"]
 
+# 产物名与 productName 保持一致，否则 tauri bundler 按显示名找不到 exe
+[[bin]]
+name = "YTGui"
+path = "src/main.rs"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
