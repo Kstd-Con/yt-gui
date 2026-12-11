@@ -66,10 +66,17 @@
 ### 方式一：下载安装包（推荐，普通用户）
 
 1. 到 [Releases](https://github.com/Kstd-Con/yt-gui/releases/latest) 下载对应平台安装包：
-   - Windows：`YTGui_1.0.1_x64-setup.exe`（当前系统用户安装，不弹 UAC）或免安装 `YTGui-Windows-x64-v1.0.1.zip`
-   - macOS / Linux：自行从源码构建（见下）
-2. 双击安装。Windows 若提示「已保护你的电脑」，点「更多信息」→「仍要运行」（未购买代码签名证书，非病毒）。
+   - **Windows**：`YTGui_1.0.1_x64-setup.exe`（当前系统用户安装，不弹 UAC）或免安装 `YTGui-Windows-x64-v1.0.1.zip`
+   - **macOS**：`YTGui_1.0.1_universal.dmg`（Intel + Apple 芯片通用，macOS 10.15+）或 `YTGui_1.0.1_universal.zip`
+   - **Linux**：自行从源码构建（见下）
+2. 安装：
+   - Windows 双击 exe；若提示「已保护你的电脑」，点「更多信息」→「仍要运行」（未购买代码签名证书，非病毒）。
+   - macOS 双击 dmg，把 YTGui 拖进 Applications。首次打开会被 Gatekeeper 拦：
+     macOS 14 及更早 **右键 →「打开」→ 再点「打开」**；macOS 15 及更新去 **系统设置 → 隐私与安全性 →「仍要打开」**。
+     若提示「已损坏」（未公证的统一话术），执行 `xattr -dr com.apple.quarantine /Applications/YTGui.app`。
+     详见 Release 里的 `macOS-README.txt`。
 3. 打开后在顶部引导条点 **一键安装**，自动装好 yt-dlp 与 ffmpeg 即可使用。
+   > macOS 的 ffmpeg 暂需自行 `brew install ffmpeg`，设置页会给出检测与提示。
 
 ### 方式二：从源码运行（开发者）
 
@@ -96,7 +103,7 @@ npm run tauri build    # 打包本平台安装包
 | 存储 | rusqlite（bundled SQLite），自管 `downloads` / `settings` 两张表 |
 | 内核 | yt-dlp 子进程 + ffmpeg 合并 |
 | 网络 | reqwest（rustls）下载组件、查询版本 |
-| 打包 | NSIS / MSI（Windows）、dmg（macOS）、AppImage / deb（Linux） |
+| 打包 | NSIS（Windows）、dmg + zip（macOS，universal）、AppImage / deb（Linux，未发布） |
 
 ### 架构要点
 
@@ -141,6 +148,30 @@ yt-dlp / ffmpeg 会装在数据目录下的 `bin/`，不污染系统 PATH。
 
 ---
 
+## macOS 打包说明
+
+```bash
+rustup target add aarch64-apple-darwin          # 只装一次
+npx tauri build --target universal-apple-darwin --bundles app,dmg
+```
+
+要点：
+
+- **必须做 ad-hoc 签名**。Apple 芯片要求所有可执行文件至少带签名，完全未签名的 app 在 M 系列机器上是直接 `Killed: 9`，连报错都没有。`tauri.conf.json` 里 `bundle.macOS.signingIdentity = "-"` 即走 ad-hoc 签名，无需开发者证书。
+- **dmg 打包会失败，用 `hdiutil` 自己打**。Tauri 的 `bundle_dmg.sh` 在按设备名查找临时镜像时把 `/dev/disk5s1` 当正则传给 BSD `grep`，报 `brackets ([ ]) not balanced` 并中断；同时会残留挂载的 `/Volumes/dmg.*`。绕过方式：
+
+  ```bash
+  hdiutil attach …                                   # 失败后先清理残留
+  hdiutil create -volname "YTGui 1.0.1" \
+    -srcfolder /tmp/ytgui-dmg -ov -format UDZO \
+    dist-mac/YTGui_1.0.1_universal.dmg
+  ```
+  其中 `/tmp/ytgui-dmg` 需含 `YTGui.app` 与指向 `/Applications` 的符号链接（拖拽安装体验）。
+- **未公证**：没有 Developer ID 证书就无法 notarize，首次打开必被 Gatekeeper 拦一次，属预期行为，不处理。
+- **校验**：`lipo -archs` 应为 `x86_64 arm64`；`codesign --verify --deep --strict` 通过；`hdiutil verify` 报 `checksum VALID`；`spctl -a` 报 `rejected` 是正常的（未公证）。
+
+---
+
 ## 常见问题
 
 **装完打开白屏？**
@@ -163,6 +194,7 @@ Win10 缺 WebView2 运行时，去微软官网装一次；Win11 自带无需处�
 ## 更新日志
 
 ### v1.0.1
+- **新增**：macOS 安装包（universal，Intel / Apple 芯片通用，ad-hoc 签名可直接运行）。
 - **修复**：Windows 上标题含特殊符号 / emoji 或较长的视频会下载失败（`Unable to download video: [Errno 22] Invalid argument`）。目录改由 `--paths` 传递、模板只保留文件名，命中路径类错误时自动以纯 `ID` 重跑一次。
 - **新增**：失败任务卡片上的「查看日志」，完整命令行与 yt-dlp 输出写入数据目录下的 `logs/<id>.log`。
 - **改进**：标题按 80 字节截断并加 `--trim-filenames 100`，规避 Windows 260 字符路径上限。

@@ -15,6 +15,7 @@ src-tauri/logs/
 
 # ---------- 打包与安装包产物 ----------
 dist-win/
+dist-mac/
 release/
 *.dmg
 *.app
