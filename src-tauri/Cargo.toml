@@ -7,7 +7,9 @@ edition = "2021"
 
 [lib]
 name = "yt_gui_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# 仅桌面端：rlib 足够。staticlib/cdylib 是给 iOS/Android 用的，
+# 在 Windows 上 cdylib 会导出 11 万+ 符号，超过 PE 的 65535 上限导致链接失败。
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

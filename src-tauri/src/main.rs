@@ -35,12 +35,12 @@ fn main() {
         attach_console();
     }
 
-    if args.len() >= 3 && args[1] == "--probe" {
+    if cli_mode(&args) && args[1] == "--probe" {
         yt_gui_lib::run_probe_cli(&args[2]);
         return;
     }
     // 离线诊断：直接在应用环境里安装/更新核心组件，便于远程支持
-    if args.len() >= 2 && args[1] == "--install-core" {
+    if cli_mode(&args) {
         let target = args.get(2).map(|s| s.as_str()).unwrap_or("all");
         yt_gui_lib::run_install_cli(target);
         return;
