@@ -1,6 +1,6 @@
 [package]
 name = "yt-gui"
-version = "1.0.0"
+version = "1.0.1"
 description = "Multi-platform video downloader powered by yt-dlp"
 authors = ["yt-gui"]
 edition = "2021"

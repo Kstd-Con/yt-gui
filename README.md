@@ -7,7 +7,7 @@
 ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-4b5563)
 ![tauri](https://img.shields.io/badge/Tauri-2-24C8DB)
 ![yt--dlp](https://img.shields.io/badge/powered%20by-yt--dlp-red)
-![version](https://img.shields.io/badge/version-1.0.0-blue)
+![version](https://img.shields.io/badge/version-1.0.1-blue)
 
 ---
 
@@ -65,7 +65,7 @@
 ### 方式一：下载安装包（推荐，普通用户）
 
 1. 到 [Releases](../../releases) 下载对应平台安装包：
-   - Windows：`YTGui_1.0.0_x64-setup.exe`（当前用户安装，不弹 UAC）或免安装 `YTGui-Windows-x64-v1.0.0.zip`
+   - Windows：`YTGui_1.0.1_x64-setup.exe`（当前用户安装，不弹 UAC）或免安装 `YTGui-Windows-x64-v1.0.1.zip`
    - macOS / Linux：自行从源码构建（见下）
 2. 双击安装。Windows 若提示「已保护你的电脑」，点「更多信息」→「仍要运行」（未购买代码签名证书，非病毒）。
 3. 打开后在顶部引导条点 **一键安装**，自动装好 yt-dlp 与 ffmpeg 即可使用。
@@ -156,6 +156,18 @@ Win10 缺 WebView2 运行时，去微软官网装一次；Win11 自带无需处�
 
 **想彻底清干净？**
 删掉程序目录，再删上表中的数据目录（内含下载记录与组件二进制）。
+
+---
+
+## 更新日志
+
+### v1.0.1
+- **修复**：Windows 上标题含特殊符号 / emoji 或较长的视频会下载失败（`Unable to download video: [Errno 22] Invalid argument`）。目录改由 `--paths` 传递、模板只保留文件名，命中路径类错误时自动以纯 `ID` 重跑一次。
+- **新增**：失败任务卡片上的「查看日志」，完整命令行与 yt-dlp 输出写入数据目录下的 `logs/<id>.log`。
+- **改进**：标题按 80 字节截断并加 `--trim-filenames 100`，规避 Windows 260 字符路径上限。
+
+### v1.0.0
+- 首个版本：批量解析、原画下载、完整元数据、本地 SQLite、组件一键安装与更新。
 
 ---
 
