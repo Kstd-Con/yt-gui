@@ -1,5 +1,31 @@
-# Logs
-logs
+# ---------- 依赖 ----------
+node_modules/
+.pnp
+.pnp.js
+
+# ---------- 前端构建产物 ----------
+dist/
+dist-ssr/
+*.local
+
+# ---------- Rust / Tauri ----------
+src-tauri/target/
+src-tauri/gen/schemas/
+src-tauri/logs/
+
+# ---------- 打包与安装包产物 ----------
+dist-win/
+release/
+*.dmg
+*.app
+*.msi
+*.exe
+*.AppImage
+*.deb
+*.rpm
+
+# ---------- 日志 ----------
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,23 +33,35 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
+# ---------- 编辑器 / 系统 ----------
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+!.vscode/settings.json
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+.DS_Store
+Thumbs.db
+desktop.ini
 
-# Rust / Tauri
-src-tauri/target
-src-tauri/gen/schemas
-dist-win
+# ---------- 本地环境与敏感信息 ----------
+.env
+.env.*
+!.env.example
+cookies.txt
+*.cookies.txt
+*.pem
+*.key
+
+# ---------- 临时文件 ----------
+*.tmp
+*.part
+*.bak
+*.pid
+.cache/
+
+# ---------- 本地工作区（AI 记忆、个人配置） ----------
+.workbuddy/
