@@ -48,6 +48,24 @@ impl Engine {
         self.settings.lock().unwrap().clone()
     }
 
+    /// 失败日志落在数据目录下的 logs/，方便远程排查（yt-dlp 的 Errno 22 不带路径）
+    fn logs_dir(&self) -> PathBuf {
+        self.bin_dir
+            .parent()
+            .map(|p| p.join("logs"))
+            .unwrap_or_else(|| PathBuf::from("logs"))
+    }
+
+    pub fn log_path(&self, id: &str) -> PathBuf {
+        self.logs_dir().join(format!("{id}.log"))
+    }
+
+    fn write_log(&self, id: &str, body: &str) {
+        let dir = self.logs_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join(format!("{id}.log")), body);
+    }
+
     pub fn ytdlp_bin(&self) -> Result<PathBuf, String> {
         let s = self.settings_snapshot();
         tools::locate("yt-dlp", &s.ytdlp_path)
@@ -164,6 +182,12 @@ impl Engine {
     }
 
     fn run_job(&self, id: &str) {
+        self.run_job_named(id, false);
+    }
+
+    /// `safe_name = true` 时用纯 `id` 作为文件名，绕开「标题里带特殊字符 / 路径过长」
+    /// 导致 Windows 拒绝创建文件的情况（yt-dlp 会把它包成 Errno 22 Invalid argument）。
+    fn run_job_named(&self, id: &str, safe_name: bool) {
         let Some(rec) = self.record(id) else { return };
 
         if self.canceled.lock().unwrap().remove(id) {
@@ -193,10 +217,13 @@ impl Engine {
             return;
         }
 
-        let path_file = std::env::temp_dir().join(format!("ytgui-{id}.path"));
+        let path_file = std::env::temp_dir().join(format!(
+            "ytgui-{id}{}.path",
+            if safe_name { "-safe" } else { "" }
+        ));
         let _ = std::fs::remove_file(&path_file);
 
-        let mut args = build_args(&rec.url, &dir, &settings, self, &path_file);
+        let mut args = build_args(&rec.url, &dir, &settings, self, &path_file, safe_name);
         args.push(rec.url.clone());
 
         let mut cmd = Command::new(&bin);
@@ -260,7 +287,7 @@ impl Engine {
                     let l = line.trim();
                     if !l.is_empty() {
                         stderr_tail.push(l.to_string());
-                        if stderr_tail.len() > 60 {
+                        if stderr_tail.len() > 400 {
                             stderr_tail.remove(0);
                         }
                     }
@@ -394,13 +421,75 @@ impl Engine {
                 .or_else(|| stderr_tail.last().cloned())
                 .unwrap_or_else(|| "下载失败（无详细日志）".into());
             let reason = reason.replace("ERROR: ", "");
+
+            // Windows 上文件名/路径被系统拒绝时，yt-dlp 只会吐出这行不带路径的 Errno 22。
+            // 换成纯 ID 命名一定可以创建文件，所以先自动重跑一次，别把失败直接摆给用户。
+            if !safe_name && looks_like_path_error(&reason) {
+                self.write_log(
+                    id,
+                    &format!(
+                        "首次下载失败（疑似文件名/路径被拒绝），改用 ID 命名重试\n{reason}\n\n{}",
+                        command_line(&bin, &args)
+                    ),
+                );
+                self.run_job_named(id, true);
+                return;
+            }
+
+            let hint = if safe_name && looks_like_path_error(&reason) {
+                format!(
+                    "{reason} —— 改用 ID 命名后仍然写不进文件，请检查下载目录权限、路径中的非法字符，或磁盘剩余空间"
+                )
+            } else {
+                reason
+            };
+            self.write_log(
+                id,
+                &format!(
+                    "{hint}\n\n{}\n\n--- yt-dlp 输出 ---\n{}",
+                    command_line(&bin, &args),
+                    stderr_tail.join("\n")
+                ),
+            );
             {
                 let conn = self.db.lock().unwrap();
-                let _ = db::fail(&conn, id, &reason);
+                let _ = db::fail(&conn, id, &hint);
             }
             self.emit_record(id);
         }
     }
+}
+
+/// Windows 上「文件/目录被系统拒绝」的几种典型文案（yt-dlp 会把路径吞掉只留这句）
+fn looks_like_path_error(s: &str) -> bool {
+    let low = s.to_lowercase();
+    [
+        "errno 22",
+        "invalid argument",
+        "unable to open for writing",
+        "winerror 123",
+        "errno 36",
+        "file name too long",
+        "filename, directory name, or volume label syntax is incorrect",
+        "文件名、目录名或卷标语法不正确",
+    ]
+    .iter()
+    .any(|k| low.contains(k))
+}
+
+fn command_line(bin: &Path, args: &[String]) -> String {
+    let mut s = bin.to_string_lossy().to_string();
+    for a in args {
+        s.push(' ');
+        if a.contains(' ') {
+            s.push('"');
+            s.push_str(a);
+            s.push('"');
+        } else {
+            s.push_str(a);
+        }
+    }
+    s
 }
 
 fn expand_path(p: &str) -> PathBuf {
@@ -412,8 +501,22 @@ fn expand_path(p: &str) -> PathBuf {
     PathBuf::from(p)
 }
 
-fn build_args(url: &str, dir: &Path, s: &Settings, eng: &Engine, path_file: &Path) -> Vec<String> {
-    let out_tpl = format!("{}/%(title).120B [%(id)s].%(ext)s", dir.to_string_lossy());
+fn build_args(
+    url: &str,
+    dir: &Path,
+    s: &Settings,
+    eng: &Engine,
+    path_file: &Path,
+    safe_name: bool,
+) -> Vec<String> {
+    // 目录交给 --paths，模板里只放文件名：别让绝对路径参与 yt-dlp 的路径清洗。
+    // 标题按字节截断 + --trim-filenames，一起压住总路径长度（Windows 260 字符上限）。
+    // safe_name 用于兜底重试：纯 ID 命名，任何文件系统都不会拒绝。
+    let out_tpl = if safe_name {
+        "%(id)s.%(ext)s".to_string()
+    } else {
+        "%(title).80B [%(id)s].%(ext)s".to_string()
+    };
 
     let fmt = match s.prefer.as_str() {
         "2160" => "bv*[height<=2160]+ba/b[height<=2160]/bv*+ba/b",
@@ -440,6 +543,10 @@ fn build_args(url: &str, dir: &Path, s: &Settings, eng: &Engine, path_file: &Pat
         "download:__P__%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s".into(),
         "-f".into(),
         fmt.to_string(),
+        "--paths".into(),
+        dir.to_string_lossy().to_string(),
+        "--trim-filenames".into(),
+        "100".into(),
         "-o".into(),
         out_tpl,
         "--print-to-file".into(),

@@ -454,6 +454,23 @@ fn reveal_path(app: AppHandle, path: String) -> Result<(), String> {
     }
 }
 
+/// 打开某个失败任务的日志文件（yt-dlp 的 Errno 22 不吐路径，只能靠日志回溯）
+#[tauri::command]
+fn open_download_log(
+    app: AppHandle,
+    engine: State<'_, Arc<Engine>>,
+    id: String,
+) -> Result<(), String> {
+    let p = engine.log_path(&id);
+    if !p.is_file() {
+        return Err("该任务没有生成日志".into());
+    }
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_path(p.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 /// 命令行自检：直接在应用同款环境下跑一次解析，便于定位「解析失败」
 pub fn run_probe_cli(url: &str) {
     let settings = Settings::default();
@@ -569,7 +586,8 @@ pub fn run() {
             cancel_download,
             delete_download,
             clear_records,
-            reveal_path
+            reveal_path,
+            open_download_log
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -326,6 +326,16 @@ export function ResultsPage({ t, records, onReload, notify }: Props) {
                         {t("common.retry")}
                       </button>
                     )}
+                    {r.status === "failed" && (
+                      <button
+                        className="btn sm"
+                        onClick={() =>
+                          api.openLog(r.id).catch(() => notify(t("res.log.none"), "err"))
+                        }
+                      >
+                        {t("res.action.log")}
+                      </button>
+                    )}
                     {r.status === "downloading" || r.status === "queued" ? (
                       <button className="btn sm" onClick={() => api.cancel(r.id)}>
                         {t("common.cancel")}

@@ -32,6 +32,7 @@ export const api = {
   clear: (onlyFinished: boolean) =>
     invoke<void>("clear_records", { onlyFinished }),
   reveal: (path: string) => invoke<void>("reveal_path", { path }),
+  openLog: (id: string) => invoke<void>("open_download_log", { id }),
 };
 
 /** 解析阶段：每条链接开始解析 */
