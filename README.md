@@ -8,6 +8,7 @@
 ![tauri](https://img.shields.io/badge/Tauri-2-24C8DB)
 ![yt--dlp](https://img.shields.io/badge/powered%20by-yt--dlp-red)
 ![version](https://img.shields.io/badge/version-1.0.1-blue)
+[![release](https://img.shields.io/badge/下载-Windows%20安装包-2ea44f)](https://github.com/Kstd-Con/yt-gui/releases/latest)
 
 ---
 
@@ -64,8 +65,8 @@
 
 ### 方式一：下载安装包（推荐，普通用户）
 
-1. 到 [Releases](../../releases) 下载对应平台安装包：
-   - Windows：`YTGui_1.0.1_x64-setup.exe`（当前用户安装，不弹 UAC）或免安装 `YTGui-Windows-x64-v1.0.1.zip`
+1. 到 [Releases](https://github.com/Kstd-Con/yt-gui/releases/latest) 下载对应平台安装包：
+   - Windows：`YTGui_1.0.1_x64-setup.exe`（当前系统用户安装，不弹 UAC）或免安装 `YTGui-Windows-x64-v1.0.1.zip`
    - macOS / Linux：自行从源码构建（见下）
 2. 双击安装。Windows 若提示「已保护你的电脑」，点「更多信息」→「仍要运行」（未购买代码签名证书，非病毒）。
 3. 打开后在顶部引导条点 **一键安装**，自动装好 yt-dlp 与 ffmpeg 即可使用。
