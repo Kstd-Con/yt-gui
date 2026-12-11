@@ -46,6 +46,5 @@ jobs:
           name: ytgui-windows
           path: |
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
-            src-tauri/target/x86_64-pc-windows-msvc/release/yt-gui.exe
+            src-tauri/target/x86_64-pc-windows-msvc/release/YTGui.exe
           if-no-files-found: warn
