@@ -37,7 +37,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          # 产出 NSIS 安装包（.exe）与 MSI（.msi）
+          # 产出 NSIS 安装包（tauri.windows.conf.json 里 targets 只配了 nsis）
           args: --target x86_64-pc-windows-msvc
 
       - name: Upload artifacts
